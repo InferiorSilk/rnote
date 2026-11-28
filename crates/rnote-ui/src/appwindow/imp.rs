@@ -446,7 +446,10 @@ impl RnAppWindow {
 
                     for (i, tab) in tabs.iter().enumerate() {
                         let canvas = tab.canvas();
-                        if canvas.unsaved_changes() && let Some(output_file) = canvas.output_file() {
+                        if !canvas.unsaved_changes() {
+                            continue;
+                        }
+                        if let Some(output_file) = canvas.output_file() {
                             trace!(
                                 "there are unsaved changes on the tab {:?} with a file on disk, saving",i
                             );
@@ -458,6 +461,12 @@ impl RnAppWindow {
                                         .overlays()
                                         .dispatch_toast_error(&gettext("Saving document failed"));
                                 };
+                            }));
+                        } else {
+                            glib::spawn_future_local(clone!(#[weak] canvas, async move {
+                            if let Err(err) = canvas.save_draft().await {
+                                error!("Saving draft failed: {err}");
+                            }
                             }));
                         }
                     }
@@ -730,11 +739,6 @@ impl RnAppWindow {
             obj.overlays()
                 .penssidebar()
                 .brush_page()
-                .brushstyle_menubutton()
-                .set_direction(ArrowType::Right);
-            obj.overlays()
-                .penssidebar()
-                .brush_page()
                 .stroke_width_picker()
                 .set_position(PositionType::Left);
             obj.overlays()
@@ -843,11 +847,6 @@ impl RnAppWindow {
                 .penssidebar()
                 .brush_page()
                 .brushconfig_menubutton()
-                .set_direction(ArrowType::Left);
-            obj.overlays()
-                .penssidebar()
-                .brush_page()
-                .brushstyle_menubutton()
                 .set_direction(ArrowType::Left);
             obj.overlays()
                 .penssidebar()
